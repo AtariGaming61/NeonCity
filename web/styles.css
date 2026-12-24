@@ -127,3 +127,9 @@ body.neon-photo #hud,body.neon-photo #map,body.neon-photo #help,body.neon-photo 
 .neonGuideHead{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#ffe0a0}
 .neonGuideHead button{padding:3px 10px;font-size:18px}
 @media(max-width:600px){#neonGuideToggle{top:224px;right:9px}#neonGuidePanel{top:266px;right:9px}}
+
+#updatePanel{margin-top:18px;max-width:460px;font-size:14px}
+#updatePanel p{margin:0 0 8px;color:#d1f5e5}
+#updatePanel button,#downloadUpdate{font:600 14px system-ui;padding:8px 12px;border-radius:6px}
+#downloadUpdate{display:inline-block;background:#ffd08d;color:#211912;text-decoration:none;margin-left:6px}
+#downloadUpdate[hidden]{display:none}

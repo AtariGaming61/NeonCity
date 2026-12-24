@@ -13,7 +13,7 @@ def smoke_test():
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            for suffix in ("", "styles.css", "game.js"):
+            for suffix in ("", "styles.css", "game.js", "update.js"):
                 with urlopen(url + suffix, timeout=10) as response:
                     if response.status != 200 or not response.read():
                         raise RuntimeError(f"Asset failed: {suffix}")
@@ -28,3 +28,4 @@ if __name__ == "__main__":
         smoke_test()
     else:
         main.main()
+

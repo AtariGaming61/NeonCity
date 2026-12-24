@@ -30,6 +30,26 @@ node --check web/game.js
 
 İkinci komut için Node.js gerekir. GitHub Actions kontrolleri push ve pull request sırasında çalışır.
 
+## Güncellemeler ve Windows sürümü
+
+Oyun açılışta GitHub Releases üzerindeki en son yayımlanmış sürümü kontrol eder.
+Yeni sürümde **GÜNCELLE** düğmesi Windows ZIP dosyasını tarayıcıda indirir.
+Oyuncu ZIP'i çıkarıp yeni EXE'yi açar. Kayıtlar ayrı uygulama verisi klasöründe
+bulunduğundan yeni EXE'ye geçerken korunur. Kurulum otomatik yapılmaz.
+İnternet yoksa oyun açılmaya devam eder.
+
+Yeni sürüm yayımlamak için
+
+1. `main.py` içindeki `APP_VERSION` değerini artırın (örneğin `0.1.1`).
+2. Değişiklikleri `main` dalına gönderin.
+3. GitHub Actions içindeki **Windows package** çalışmasının tamamlanmasını bekleyip
+   `NeonCity-Windows` çıktısını indirin. Çıktının içindeki ZIP'i çıkarın.
+4. GitHub **Releases → Draft a new release** bölümünde aynı sürümle
+   `v0.1.1` etiketi oluşturun ve `NeonCity-Windows.zip` dosyasını ekleyerek yayımlayın.
+
+İlk kez bu özellikli bir sürüme geçecek oyuncular yeni paketi bir kez elle
+indirmelidir. Sonraki sürümler için bildirim alırlar.
+
 ## Radyo
 
 Windows'ta `%LOCALAPPDATA%\NeonCitySkyline\music` klasörüne kullanım hakkınız olan `radio1`, `radio2` ve `radio3` adlı MP3 veya OGG dosyalarını ekleyebilirsiniz. Depo müzik kaydı içermez.

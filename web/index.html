@@ -16,6 +16,11 @@
 <p>Boğaz’ın kayıp ışık ağını yeniden kur. Şehrin mahallelerini keşfet, kendi kariyerini oluştur, takımını bul ve Neon City’nin geleceğini değiştir.</p>
 <p id="introStatus" hidden role="status" aria-live="polite"></p>
 <button id="introEnter" type="button">Şehre gir</button>
+<div id="updatePanel" aria-label="Sürüm güncellemeleri">
+  <p id="updateStatus" role="status" aria-live="polite">Sürüm kontrol ediliyor…</p>
+  <button id="checkUpdates" type="button">Sürümü kontrol et</button>
+  <a id="downloadUpdate" target="_blank" rel="noopener noreferrer" hidden>GÜNCELLE</a>
+</div>
 </div></section>
 <section id="characterSelect" hidden aria-label="Karakter seçimi"><article><h2>Karakterini seç</h2><p>Neon City macerana hangi karakterle başlamak istersin? Seçimin kayıt dosyana kaydedilir; daha sonra yeni oyunda değiştirebilirsin.</p><div class="choices"><button id="chooseMale" type="button"><span>🧑</span>Erkek karakter<small>Erkek avatar</small></button><button id="chooseFemale" type="button"><span>👩</span>Kız karakter<small>Kız avatar</small></button></div></article></section>
 <section id="careerSelect" hidden aria-label="Kariyer seçimi"><article><h2>Kariyerini seç</h2><p>Neon City'de nasıl bir yol çizmek istersin? Bu seçim başlangıç kariyerini belirler. Diğer spor alanlarında da antrenman yapabilirsin.</p><div class="choices"><button id="careerFootball" type="button"><span>⚽</span>Futbol kariyeri<small>Takım seçmeleri ve lig maçları</small></button><button id="careerVolleyball" type="button"><span>🏐</span>Voleybol kariyeri<small>Servis, takım oyunu ve turnuva</small></button><button id="careerBasketball" type="button"><span>🏀</span>Basketbol kariyeri<small>Şut, pas ve şehir ligi</small></button><button id="careerExplorer" type="button"><span>🌆</span>Şehir kâşifi<small>Sporları sonradan deneyebilirsin</small></button></div></article></section>
@@ -340,7 +345,9 @@ void main(){
  gl_FragColor=vec4(floor(value/256.0)/255.0,mod(value,256.0)/255.0,0.0,1.0);
 }
 </script>
+<script src="update.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
+
 

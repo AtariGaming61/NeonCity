@@ -10,8 +10,9 @@ from threading import Lock
 from urllib.parse import urlsplit
 import webbrowser
 
-PAGE = (Path(__file__).resolve().parent / "web" / "index.html").read_text(encoding="utf-8")
+APP_VERSION = "0.1.0"
 
+PAGE = (Path(__file__).resolve().parent / "web" / "index.html").read_text(encoding="utf-8")
 def integer(value, low, high, default):
     if type(value) is not int:
         return default
@@ -254,6 +255,7 @@ def create_server(page, directory, token=None):
             static_files = {
                 prefix + "styles.css": ("styles.css", "text/css; charset=utf-8"),
                 prefix + "game.js": ("game.js", "text/javascript; charset=utf-8"),
+                prefix + "update.js": ("update.js", "text/javascript; charset=utf-8"),
             }
             if request_path in static_files:
                 filename, content_type = static_files[request_path]
@@ -320,7 +322,8 @@ def create_server(page, directory, token=None):
                 return
             saved = json.dumps(progress.state, ensure_ascii=True).replace("<", r"\u003c")
             slots = json.dumps({number: store.state for number, store in slot_progress.items()}, ensure_ascii=True).replace("<", r"\u003c")
-            boot = f"<script>window.NEON_BOOT_SAVE={saved};window.NEON_SLOT_SAVES={slots};</script>\n"
+            version = json.dumps(APP_VERSION)
+            boot = f"<script>window.NEON_BOOT_SAVE={saved};window.NEON_SLOT_SAVES={slots};window.NEON_APP_VERSION={version};</script>\n"
             html = page.replace("<body>", "<body>\n" + boot, 1)
             self.respond(200, html.encode("utf-8"), "text/html; charset=utf-8")
 
