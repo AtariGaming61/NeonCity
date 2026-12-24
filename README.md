@@ -14,8 +14,21 @@ Windows Python başlatıcısı kuruluysa `py -3 main.py` komutunu da kullanabili
 
 ## Dosyalar
 
-- `main.py` yerel sunucuyu ve HTML, CSS, JavaScript oyun içeriğini barındırır.
+- `main.py` yerel sunucuyu ve kayıt işlemlerini yönetir.
+- `web/index.html` arayüzü ve WebGL shader tanımlarını içerir.
+- `web/styles.css` arayüz stillerini içerir.
+- `web/game.js` oyun mantığını ve çizim kodunu içerir.
+- `tests/test_server.py` yerel sunucu ve web dosyalarını kontrol eder.
 - Oyun kayıtları çalışma sırasında Windows'ta yerel uygulama verisi klasörüne yazılır.
+
+## Test
+
+```powershell
+python -m unittest discover -s tests
+node --check web/game.js
+```
+
+İkinci komut için Node.js gerekir. GitHub Actions kontrolleri push ve pull request sırasında çalışır.
 
 ## Radyo
 
