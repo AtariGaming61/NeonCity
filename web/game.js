@@ -5447,14 +5447,43 @@ function moveCar(c,dt){
   if(c.hp) hitPedestrians(c,x,z,Math.abs(c.speed));
   if(player.car===c&&streetHeight(c)<2.05) recordSignal(x,z,c);
 }
+// Yakın çevre sorguları için karelere ayrılmış konum dizini.
+function neonSpatialIndex(items,cellSize){
+  const cells=new Map(),keys=new Map();
+  const key=(x,z)=>Math.floor(x/cellSize)+","+Math.floor(z/cellSize);
+  function update(item){
+    const next=key(item.x,item.z),previous=keys.get(item);
+    if(previous===next) return;
+    if(previous!==undefined){
+      const bucket=cells.get(previous);
+      if(bucket){bucket.delete(item);if(!bucket.size)cells.delete(previous);}
+    }
+    if(!cells.has(next))cells.set(next,new Set());
+    cells.get(next).add(item);keys.set(item,next);
+  }
+  for(const item of items) if(item&&Number.isFinite(item.x)&&Number.isFinite(item.z))update(item);
+  function nearby(x,z,radius){
+    const result=[];
+    for(let i=Math.floor((x-radius)/cellSize);i<=Math.floor((x+radius)/cellSize);i++)
+      for(let j=Math.floor((z-radius)/cellSize);j<=Math.floor((z+radius)/cellSize);j++){
+        const bucket=cells.get(i+","+j);
+        if(bucket) for(const item of bucket) result.push(item);
+      }
+    return result;
+  }
+  return {update,nearby};
+}
 function traffic(dt){
   const {rush}=cityTrafficDemand();
+  const vehicleIndex=neonSpatialIndex(cars,32);
+  const pedestrianIndex=neonSpatialIndex(people,12);
   for(const c of cars){
     c.bump=Math.max(0,c.bump-dt);
     if(Math.abs(c.pushX)+Math.abs(c.pushZ)>.08){
       const x=c.x,z=c.z,level=c.roadId;
       slide(c,c.pushX*dt,c.pushZ*dt,1.65);
-      if(cars.some(p=>p!==c&&p.hp&&carsOverlap(c,p)&&dist(c,p)<Math.hypot(x-p.x,z-p.z))){c.x=x;c.z=z;setStreet(c,level);}
+      if(vehicleIndex.nearby(c.x,c.z,12).some(p=>p!==c&&p.hp&&carsOverlap(c,p)&&dist(c,p)<Math.hypot(x-p.x,z-p.z))){c.x=x;c.z=z;setStreet(c,level);}
+      vehicleIndex.update(c);
       const drag=Math.exp(-4.4*dt);
       c.pushX*=drag;c.pushZ*=drag;
     }
@@ -5477,7 +5506,7 @@ function traffic(dt){
     const turnRate=c.kind==="truck"?1.15:c.kind==="bus"?1.45:1.95;
     c.a+=clamp(deltaA,-turnRate*dt,turnRate*dt);
     let nearestGap=Infinity;
-    for(const other of cars){
+    for(const other of vehicleIndex.nearby(c.x,c.z,33)){
       if(other===c||!other.hp||Math.abs(other.x-c.x)>23||Math.abs(other.z-c.z)>23||Math.abs(streetHeight(other)-streetHeight(c))>2.2) continue;
       const dx=other.x-c.x,dz=other.z-c.z;
       const forward=dx*Math.sin(c.a)+dz*Math.cos(c.a);
@@ -5492,7 +5521,7 @@ function traffic(dt){
     let speed=(!c.patrol||!stars)&&waitingAtRed(c)?0:
       c.patrol&&stars?Math.min(profile.top,13+stars)*weatherLimit:following*weatherLimit;
     speed*=neonRoadworkFactor(c);
-    if(neonPedestrianAhead(c))speed=0;
+    if(neonPedestrianAhead(c,pedestrianIndex))speed=0;
     if(c.kind==="bus"||c.kind==="truck"){
       const cornerFactor=clamp(1-Math.abs(deltaA)*.52,.42,1);
       speed*=cornerFactor;
@@ -5500,6 +5529,7 @@ function traffic(dt){
     if(nearestGap<safeGap&&c.speed>0) speed=0;
     c.speed+=clamp(speed-c.speed,-(nearestGap<safeGap?27:17)*dt,profile.acceleration*.75*dt);
     moveCar(c,dt);
+    vehicleIndex.update(c);
   }
 }
 function attack(index,heavy=false){
@@ -5952,9 +5982,9 @@ function crowd(dt){
         steer(a,{x:a.x+dx/len*12,z:a.z+dz/len*12},5.1,dt);
       }
       else if((a.hit||stars>=3)&&d<12){a.activity="";steer(a,{x:2*a.x-player.x,z:2*a.z-player.z},4.2,dt);}
+      else if(localTraffic&&fleeTraffic(a,localTraffic,dt)) continue;
       else if(a.daySchedule) walkDaySchedule(a,dt);
       else if(a.routine) walkRoutine(a,dt);
-      else if(fleeTraffic(a,localTraffic||[],dt)) continue;
       else if(a.parkWalk) walkPark(a,dt);
       else if(!a.stationary) steer(a,{x:a.home.x+3.2*Math.sin(simTime*.30+a.phase),
                     z:a.home.z+5.0*Math.cos(simTime*.34+a.phase)},1.65,dt);
@@ -9898,10 +9928,11 @@ function neonIsPavedRoad(car){
   const alongZ=zs.some((z,i)=>Math.abs(car.z-z)<=widthsZ[i]/2+1.25);
   return alongX||alongZ;
 }
-function neonPedestrianAhead(car){
+function neonPedestrianAhead(car,index=null){
   if(!car||!Array.isArray(people))return false;
   const s=Math.sin(car.a),c=Math.cos(car.a);
-  return people.some(a=>{
+  const candidates=index?index.nearby(car.x,car.z,7):people;
+  return candidates.some(a=>{
     if(!a||a.hp<=0||a.role!=="civilian"||a.sportAI)return false;
     if(Math.abs(streetHeight(a)-streetHeight(car))>1.35)return false;
     const dx=a.x-car.x,dz=a.z-car.z,forward=dx*s+dz*c,lateral=Math.abs(dx*c-dz*s);
@@ -10419,3 +10450,23 @@ function assignNeighborhoodShopping(){
   }
 }
 assignNeighborhoodShopping();
+
+// Alt yönlendirme paneli isteğe bağlıdır.
+const neonHelpToggle=document.createElement("button");
+neonHelpToggle.type="button";
+neonHelpToggle.id="neonHelpToggle";
+neonHelpToggle.style.cssText="position:fixed;bottom:8px;left:8px;z-index:60";
+neonHelpToggle.title="Yönlendirme panelini aç veya kapat (F7)";
+neonHelpToggle.setAttribute("aria-controls","help");
+function neonSetHelpVisible(visible){
+  $("help").hidden=!visible;
+  neonHelpToggle.setAttribute("aria-expanded",String(visible));
+  neonHelpToggle.textContent=visible?"Yönlendirmeyi kapat · F7":"Yönlendirmeyi aç · F7";
+}
+neonHelpToggle.onclick=()=>neonSetHelpVisible($("help").hidden);
+document.body.appendChild(neonHelpToggle);
+neonSetHelpVisible(false);
+window.addEventListener("keydown",e=>{
+  if(e.code!=="F7"||e.repeat) return;
+  e.preventDefault();neonSetHelpVisible($("help").hidden);
+});

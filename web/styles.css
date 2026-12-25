@@ -15,6 +15,8 @@
 #weatherLayer.snow{opacity:.48;background-image:radial-gradient(circle,rgba(255,255,255,.9) 0 1.4px,transparent 1.7px),radial-gradient(circle,rgba(255,255,255,.72) 0 1px,transparent 1.4px);background-size:48px 55px,73px 81px;background-position:0 0,23px 11px;animation:weatherFall 2.4s linear infinite}
 @keyframes weatherFall{to{background-position:-22px 90px}}
 #map{right:14px;top:14px}#help{bottom:14px;left:50%;transform:translateX(-50%);width:max-content;max-width:97%;padding:8px 12px;text-align:center}
+#help[hidden]{display:none}
+#neonHelpToggle{font:12px system-ui;color:#e6f4fa;background:#17242c;border:1px solid #778c9d;border-radius:6px;padding:6px 9px;cursor:pointer}
 #aim{position:fixed;left:50%;top:50%;width:6px;height:6px;border-radius:100%;background:white;border:1px solid #20262b;transform:translate(-50%,-50%);pointer-events:none}
 #notice{position:fixed;top:24%;width:100%;text-align:center;text-shadow:0 2px 5px black;pointer-events:none}
 #scope{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle closest-side,transparent 78%,#121921 79%,#090e15 83%);display:none}
