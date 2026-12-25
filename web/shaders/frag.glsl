@@ -126,7 +126,7 @@ void main(){
      vec2 local=fract(facade*vec2(.235,.30));
      float pane=step(.13,local.x)*step(local.x,.87)*step(.10,local.y)*step(local.y,.90);
      float litWindow=step(.48,grain(cell+vec2(37.1,11.8)));
-     vec3 dayGlass=vec3(.035,.075,.115);
+     vec3 dayGlass=mix(base,vec3(.20,.32,.40),.38);
      vec3 warmGlass=vec3(1.0,.59,.28)*(.82+.18*sin(waterTime*1.1+cell.x+cell.y));
      vec3 windowColor=mix(dayGlass,warmGlass,nightAmount*litWindow*gridPower);
      base=mix(base,windowColor,pane*.84);

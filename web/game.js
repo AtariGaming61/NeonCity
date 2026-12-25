@@ -444,20 +444,28 @@ function building(x,z,w,d,h,color,isOpen){
   for(let level=0;level<levels;level++){
     const y=level*floorHeight+1.12;
     const tint=tower?rgb(105,170,200):glass;
+    const frameColor=facade.map(channel=>Math.min(1,channel*.92+.045));
+    function facadeWindow(cx,cz,nx,nz,width){
+      // Çerçeve bina rengini taşır; cam duvarın dış yüzeyinden ayrılır.
+      box(city,cx+nx*.195,y,cz+nz*.195,
+        nx?.065:width+.18,1.46,nz?.065:width+.18,frameColor,2);
+      box(city,cx+nx*.245,y,cz+nz*.245,
+        nx?.035:width,1.28,nz?.035:width,tint,3);
+    }
     const frontCount=Math.max(1,Math.floor((w-1.4)/2.75)+1);
     for(let n=0;n<frontCount;n++){
       const i=(n-(frontCount-1)/2)*2.75;
       const window=Math.min(1.28,w/4);
       if(level>0||Math.abs(i)>doorW/2+.55){
-        box(city,x+i,y,room.door-.185,window,1.28,.06,tint,3);
+        facadeWindow(x+i,room.door,0,-1,window);
       }
-      box(city,x+i,y,z+d/2+.185,window,1.28,.06,tint,3);
+      facadeWindow(x+i,z+d/2,0,1,window);
     }
     const sideCount=Math.max(1,Math.floor((d-1.4)/2.95)+1);
     for(let n=0;n<sideCount;n++){
       const i=(n-(sideCount-1)/2)*2.95;
-      box(city,x-w/2-.185,y,z+i,.06,1.28,1.21,tint,3);
-      box(city,x+w/2+.185,y,z+i,.06,1.28,1.21,tint,3);
+      facadeWindow(x-w/2,z+i,-1,0,1.21);
+      facadeWindow(x+w/2,z+i,1,0,1.21);
     }
     box(city,x,level*floorHeight+2.88,z,.63,.06,.41,tower?rail:paint,5);
   }
