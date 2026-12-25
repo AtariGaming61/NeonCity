@@ -552,6 +552,9 @@ function clearStop(x,z,wx,wz){
   for(const side of (wz<0?[-1,1]:[1,-1])){
     for(const dir of [1,-1]) for(const past of [0,.8,1.9,3.1]){
       const a=x+dir*(corner+past),b=z+side*(lane+.71);
+      // Keep the entire platform clear of crossing carriageways.
+      if(xs.some((cx,i)=>Math.abs(a-cx)<widthsX[i]/2+1.45)||
+         zs.some((cz,i)=>Math.abs(b-cz)<widthsZ[i]/2+.60)) continue;
       if(clear(a,b,.33)&&clear(a-.9,b,.20)&&clear(a+.9,b,.20))
         return [a,b,side];
     }
@@ -703,13 +706,28 @@ function buildCityWalls(){
 const cityBounds={west:-436,east:390,south:-343,north:343};
 // Doğu sınırındaki yeni sahil koridoru: şehir duvarında kontrollü bir kıyı açıklığı bırakılır.
 const coastAccess={beachStart:244,south:145,north:337,shore:cityBounds.east-1.0};
-const stops=[
+const plannedStops=[
   {x:-193,z:-108,side:1},
   {x:-139,z:54,side:1},
   {x:-49,z:108,side:1},
   {x:34.5,z:-81,side:-1},
   {x:56,z:33,side:1}
 ];
+// Keep the entire shelter on a sidewalk segment, clear of crossing carriageways.
+const stops=plannedStops.flatMap(stop=>{
+  const i=xs.reduce((best,x,j)=>Math.abs(x-stop.x)<Math.abs(xs[best]-stop.x)?j:best,0);
+  const side=stop.side, x=xs[i]+side*(widthsX[i]/2+1.14);
+  const segments=sidewalkSegments(cityBounds.south+3,cityBounds.north-3,zs,widthsZ);
+  const candidates=[];
+  for(const [a,b] of segments){
+    for(const [lo,hi] of [[a+1.8,Math.min(b-1.8,-22)],[Math.max(a+1.8,22),b-1.8]]){
+      if(hi>=lo) candidates.push(Math.max(lo,Math.min(hi,stop.z)));
+    }
+  }
+  if(!candidates.length) return [];
+  const z=candidates.reduce((best,v)=>Math.abs(v-stop.z)<Math.abs(best-stop.z)?v:best);
+  return [{x,z,side}];
+});
 
 const streetProps=[];
 const streetPropBuckets=new Map();
@@ -2353,6 +2371,11 @@ function buildCity(){
       for(let stripe=0;stripe<4;stripe++){
         plane(city,horizontalCrossing+approach*stripe*.78,zs[j],.48,widthsZ[j]-1.2,.046,paint,1);
       }
+      // Stop lines sit behind the crossing on the approaching half of each road.
+      plane(city,xs[i]-approach*widthsX[i]/4,zs[j]+approach*(widthsZ[j]/2+5.0),
+        widthsX[i]/2-.65,.20,.043,paint,0);
+      plane(city,xs[i]+approach*(widthsX[i]/2+5.0),zs[j]+approach*widthsZ[j]/4,
+        .20,widthsZ[j]/2-.65,.043,paint,0);
     }
   }
   for(const x of xs) for(let z=cityBounds.south;z<=cityBounds.north;z+=5){
@@ -2362,10 +2385,26 @@ function buildCity(){
     plane(city,x-.12,z,.075,2.15,.036,gold,5);plane(city,x+.12,z,.075,2.15,.036,gold,5);
     for(const lane of [-3.0,3.0]) plane(city,x+lane,z,.075,1.3,.036,paint,0);
   }
-  for(const z of zs) for(let x=cityBounds.west;x<=cityBounds.east;x+=5){
-    if(!xs.some(c=>Math.abs(x-c)<widthsX[xs.indexOf(c)]/2+5)){
-      plane(city,x,z,2.15,.075,.036,paint,0);
+  for(let j=0;j<zs.length;j++){
+    const z=zs[j],width=widthsZ[j];
+    if(Math.abs(z)<20) continue;
+    for(let x=cityBounds.west;x<=cityBounds.east;x+=5){
+      if(xs.some((c,i)=>Math.abs(x-c)<widthsX[i]/2+5)) continue;
+      plane(city,x,z-.12,2.15,.075,.036,gold,5);
+      plane(city,x,z+.12,2.15,.075,.036,gold,5);
+      if(width>=14) for(const lane of [-3,3]) plane(city,x,z+lane,1.3,.075,.036,paint,0);
     }
+  }
+  // Direction signs on the sidewalk, away from junctions and transit shelters.
+  for(let i=1;i<xs.length;i+=3) for(let j=1;j<zs.length;j+=3){
+    const x=xs[i]+widthsX[i]/2+1.08,z=zs[j]+widthsZ[j]/2+3.2;
+    if(Math.abs(z)<23||zs.some((c,k)=>Math.abs(z-c)<widthsZ[k]/2+1.1)) continue;
+    if(stops.some(s=>Math.hypot(s.x-x,s.z-z)<4)||transitStops.some(s=>Math.hypot(s.x-x,s.z-z)<4)) continue;
+    box(city,x,.03,z,.12,2.55,.12,steel,2);
+    box(city,x,2.12,z,.78,.65,.10,rgb(42,105,151),2);
+    box(city,x,2.22,z-.062,.075,.32,.035,white,5);
+    box(city,x,2.43,z-.062,.36,.065,.035,white,5);
+    box(city,x,2.49,z-.062,.22,.065,.035,white,5);
   }
   const colors=[rgb(170,124,101),rgb(188,183,167),rgb(123,145,152),rgb(149,151,140)];
   for(let i=0;i<xs.length-1;i++) for(let j=0;j<zs.length-1;j++){
@@ -3631,6 +3670,31 @@ function fleeTraffic(a,moving,dt){
   steer(a,clear(ahead.x,ahead.z)?ahead:back,6.2,dt);
   return true;
 }
+function startPedestrianImpact(a,moving){
+  if(a.room||a.sportAI||dist(a,player)>65||simTime<(a.impactUntil||0)) return false;
+  for(const car of moving){
+    const dx=a.x-car.x,dz=a.z-car.z;
+    if(dx*dx+dz*dz>35||Math.abs(streetHeight(a)-streetHeight(car))>1.6) continue;
+    if(playerVehicleDepth(car,a.x,a.z,.38).penetration<=0) continue;
+    const speed=Math.abs(car.speed),sign=Math.sign(car.speed),force=Math.min(8,speed*.65);
+    a.roadImpact={vx:Math.sin(car.a)*sign*force,vz:Math.cos(car.a)*sign*force,
+      height:0,vy:Math.min(4.1,1.5+speed*.10)};
+    a.impactUntil=simTime+1.6;
+    return true;
+  }
+  return false;
+}
+function stepPedestrianImpact(a,dt){
+  const impact=a.roadImpact;
+  if(!impact) return false;
+  slide(a,impact.vx*dt,impact.vz*dt,.38);
+  const drag=Math.exp(-3.4*dt);
+  impact.vx*=drag;impact.vz*=drag;
+  impact.height=Math.max(0,impact.height+impact.vy*dt);
+  impact.vy-=14*dt;
+  if(impact.height===0&&impact.vy<0) a.roadImpact=null;
+  return true;
+}
 function searchLastPosition(a,dt){
   if(!a.lastSeen||a.lastSeen.until<simTime) return false;
   if(!a.searchRoute||a.searchAfter<simTime){
@@ -4804,8 +4868,10 @@ function resolveTransitOverlap(){
     if(impactSpeed>4&&simTime>=(player.carHitAt||0)){
       const injury=clamp(Math.round(impactSpeed*1.15),5,18);
       player.hp=Math.max(0,player.hp-injury);hurt=Math.max(hurt,.30);player.carHitAt=simTime+1.05;
-      player.vx=(player.vx||0)+Math.sin(car.a)*Math.sign(hit.longitudinal||1)*2.2;
-      player.vz=(player.vz||0)+Math.cos(car.a)*Math.sign(hit.longitudinal||1)*2.2;
+      const force=Math.min(8,impactSpeed*.65),direction=Math.sign(car.speed||1);
+      player.impactVX=Math.sin(car.a)*direction*force;
+      player.impactVZ=Math.cos(car.a)*direction*force;
+      player.vy=Math.max(player.vy||0,Math.min(4.1,1.5+impactSpeed*.10));
       car.speed*=.88;sound(128,58,.17,.09);say("Trafik çarptı · -"+injury+" can");
     }
     return;
@@ -5643,8 +5709,30 @@ function walkRoutine(a,dt){
 function crowd(dt){
   const movingCars=cars.filter(c=>c.hp&&Math.abs(c.speed)>3);
   const wrecks=cars.filter(c=>c.hp===0);
+  // Reuse a local traffic index for pedestrian checks on this simulation step.
+  const trafficCells=new Map(),cell=16;
+  const cellKey=(x,z)=>Math.floor(x/cell)+","+Math.floor(z/cell);
+  for(const car of movingCars){
+    const key=cellKey(car.x,car.z);
+    if(!trafficCells.has(key)) trafficCells.set(key,[]);
+    trafficCells.get(key).push(car);
+  }
+  function nearbyTraffic(a){
+    const ix=Math.floor(a.x/cell),iz=Math.floor(a.z/cell),result=[];
+    for(let x=ix-1;x<=ix+1;x++) for(let z=iz-1;z<=iz+1;z++){
+      const bucket=trafficCells.get(x+","+z);
+      if(bucket) for(const car of bucket) result.push(car);
+    }
+    return result;
+  }
   for(const a of people){
     if(!a.hp) continue;
+    let localTraffic=null;
+    if(a.role==="civilian"&&!a.companion){
+      if(stepPedestrianImpact(a,dt)) continue;
+      if(dist(a,player)<125) localTraffic=nearbyTraffic(a);
+      if(localTraffic&&startPedestrianImpact(a,localTraffic)) continue;
+    }
     a.wait=Math.max(0,a.wait-dt);
     const d=dist(a,player),room=a.room,floorGap=Math.abs(streetHeight(a)-streetHeight(player));
     if(a.sportAI) continue; // Sports actors are updated by updateSports() and must not wander randomly.
@@ -5713,7 +5801,7 @@ function crowd(dt){
       }
       else if((a.hit||stars>=3)&&d<12){a.activity="";steer(a,{x:2*a.x-player.x,z:2*a.z-player.z},4.2,dt);}
       else if(a.routine) walkRoutine(a,dt);
-      else if(fleeTraffic(a,movingCars,dt)) continue;
+      else if(fleeTraffic(a,localTraffic||[],dt)) continue;
       else if(a.parkWalk) walkPark(a,dt);
       else if(!a.stationary) steer(a,{x:a.home.x+3.2*Math.sin(simTime*.30+a.phase),
                     z:a.home.z+5.0*Math.cos(simTime*.34+a.phase)},1.65,dt);
@@ -6087,6 +6175,13 @@ function update(dt){
     const intendedX=player.vx*dt,intendedZ=player.vz*dt;
     const beforeX=player.x,beforeZ=player.z;
     slide(player,intendedX,intendedZ);
+    if(!player.swimming&&(player.impactVX||player.impactVZ)){
+      slide(player,(player.impactVX||0)*dt,(player.impactVZ||0)*dt);
+      const drag=Math.exp(-3.4*dt);
+      player.impactVX=(player.impactVX||0)*drag;
+      player.impactVZ=(player.impactVZ||0)*drag;
+      if(Math.hypot(player.impactVX,player.impactVZ)<.06) player.impactVX=player.impactVZ=0;
+    }
     const movedX=player.x-beforeX,movedZ=player.z-beforeZ;
     if(Math.abs(movedX-intendedX)>Math.max(.015,Math.abs(intendedX)*.35)) player.vx=0;
     if(Math.abs(movedZ-intendedZ)>Math.max(.015,Math.abs(intendedZ)*.35)) player.vz=0;
@@ -6684,7 +6779,8 @@ function personMesh(dst,a,t){
       dst[i]+=u*shift;dst[i+2]-=v*shift;dst[i+1]=Math.max(.025,y*c-side*s);
     }
   }
-  const height=streetHeight(a)+(a.treadmillRun&&a.activity==="run"?.41:(a.sportJumpHeight||0));
+  const height=streetHeight(a)+(a.isPlayer?(a.y||0):(a.roadImpact?.height||0))+
+    (a.treadmillRun&&a.activity==="run"?.41:(a.sportJumpHeight||0));
   if(height) for(let i=start+1;i<dst.length;i+=10) dst[i]+=height;
 }
 function batch(buffer,count){
@@ -7105,7 +7201,7 @@ function render(t){
   for(const c of neonVisibleCats) catMesh(moving,c,t);
   if(neonDog&&dist(neonDog,player)<65) neonLifeDogMesh(moving,neonDog,t);
   if(thirdPerson&&!player.car&&!player.plane){
-    const avatar={x:player.x,y:player.y||0,z:player.z,a:player.yaw,role:"civilian",phase:0,walk:player.walk,hp:100,isPlayer:true,
+    const avatar={x:player.x,y:player.y||0,z:player.z,floorY:player.floorY,roadId:player.roadId,a:player.yaw,role:"civilian",phase:0,walk:player.walk,hp:100,isPlayer:true,
       outfitColor:playerOutfitColor,hairColor:playerHairColor,hairStyle:playerHairStyle,outfitStyle:playerOutfitStyle};
     personMesh(moving,avatar,t);
   }
@@ -9957,4 +10053,5 @@ const neonOriginalFrame=frame;
 // Expose an in-game status hint for swimming and bike handling.
 $("help").textContent+=" · Yüzme: suya girince WASD (yavaş) · Motosiklet: garajdan satın al, Shift hız, Space fren";
 // ===== END NEON CITY · YAĞMUR, PERFORMANS, ADA, YÜZME VE EK KONTROLLER =====
+
 
