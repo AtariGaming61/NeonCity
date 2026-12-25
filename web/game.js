@@ -7297,6 +7297,8 @@ function render(t){
     if(item.distance<32) carMesh(moving,c);
     else if(item.distance<54) carLodMesh(moving,c);
   }
+  // Dış takip kamerasında oyuncunun aracı da dünya geometrisine eklenir.
+  if(player.car&&carCameraMode===2) carMesh(moving,player.car);
   drawNeonWorld(moving,t);
   drawExpansion(moving);drawLife(moving);drawHeist(moving);drawBossBases(moving,t);drawCompanionMemorial(moving,t);drawTag();
   // Bahadir aracin yaninda crowd() tarafindan konumlandirilir ve NPC render gecisinde bir kez cizilir.
@@ -8703,7 +8705,7 @@ if(practice){
 }
 window.addEventListener("pagehide",()=>saveProgress(true));
 
-let last=performance.now(),runtimeFault=false;
+let last=performance.now(),runtimeFault=false,menuFrameInterval=Infinity;
 function showRuntimeFault(error){
   if(runtimeFault)return;runtimeFault=true;playing=false;keys.clear();
   console.error("Neon City runtime error:",error);
@@ -8721,15 +8723,18 @@ canvas.addEventListener("webglcontextrestored",()=>location.reload(),false);
 document.addEventListener("visibilitychange",()=>{last=performance.now();if(document.hidden){keys.clear();if(radioOn)stopRadio();}});
 function frame(now){
   const elapsed=Math.max(0,(now-last)/1000);last=now;
+  if(!playing&&!document.hidden&&elapsed>=.004&&elapsed<=.040)
+    menuFrameInterval=Math.min(menuFrameInterval,elapsed);
   if(!document.hidden&&!runtimeFault){
     const dt=Math.min(.033,elapsed);
     try{
       if(playing&&elapsed>0){
-        frameAverage+=.045*(Math.min(elapsed,.075)-frameAverage);
+        frameAverage+=.08*(Math.min(elapsed,.075)-frameAverage);
         if(now>qualityReviewAt){
-          qualityReviewAt=now+900;
-          if(frameAverage>.032) pixelQuality=Math.max(.62,Math.round((pixelQuality-.02)*100)/100);
-          else if(frameAverage<.018) pixelQuality=Math.min(1.0,Math.round((pixelQuality+.02)*100)/100);
+          qualityReviewAt=now+500;
+          const target=Math.max(.010,Math.min(.017,menuFrameInterval*1.1));
+          if(frameAverage>target*1.2) pixelQuality=Math.max(.62,Math.round((pixelQuality-.04)*100)/100);
+          else if(frameAverage<target*.98) pixelQuality=Math.min(1.0,Math.round((pixelQuality+.01)*100)/100);
         }
         update(dt);saveTick(dt);
         render(now/1000);
