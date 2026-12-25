@@ -775,14 +775,13 @@ function buildStreetLife(){
       for(const [a,b] of segments){
         plane(city,walkX,(a+b)/2,1.92,b-a,.026,sidewalk,1);
         box(city,roadX+side*(edge+.055),.075,(a+b)/2,.13,.15,b-a,curb,2);
-        let lampIndex=0;
-        for(let z=a+9;z<b-7;z+=43){
+        const count=Math.max(0,Math.floor((b-a-12)/43)+1);
+        for(let n=0;n<count;n++){
+          const z=(a+b)/2+(n-(count-1)/2)*43;
           if(Math.abs(z)<18||bridges.some(k=>Math.abs(z-k)<6)) continue;
           streetProps.push({kind:"lamp",x:walkX,z,radius:.82,broken:false,axis:"z"});
-          if((i+lampIndex)%3===0&&z+8<b-2){
-            streetProps.push({kind:"bench",x:walkX,z:z+8,radius:1.18,broken:false,axis:"z"});
-          }
-          lampIndex++;
+          for(const offset of [-4,4]) if(z+offset>a+2&&z+offset<b-2)
+            streetProps.push({kind:"bench",x:walkX,z:z+offset,radius:1.18,broken:false,axis:"z"});
         }
       }
     }
@@ -796,14 +795,13 @@ function buildStreetLife(){
       for(const [a,b] of segments){
         plane(city,(a+b)/2,walkZ,b-a,1.92,.027,sidewalk,1);
         box(city,(a+b)/2,.075,roadZ+side*(edge+.055),b-a,.15,.13,curb,2);
-        let lampIndex=0;
-        for(let x=a+9;x<b-7;x+=45){
+        const count=Math.max(0,Math.floor((b-a-12)/45)+1);
+        for(let n=0;n<count;n++){
+          const x=(a+b)/2+(n-(count-1)/2)*45;
           if(Math.abs(x)<18||bridges.some(k=>Math.abs(x-k)<7)) continue;
           streetProps.push({kind:"lamp",x,z:walkZ,radius:.82,broken:false,axis:"x"});
-          if((j+lampIndex)%4===0&&x+8<b-2){
-            streetProps.push({kind:"bench",x:x+8,z:walkZ,radius:1.18,broken:false,axis:"x"});
-          }
-          lampIndex++;
+          for(const offset of [-4,4]) if(x+offset>a+2&&x+offset<b-2)
+            streetProps.push({kind:"bench",x:x+offset,z:walkZ,radius:1.18,broken:false,axis:"x"});
         }
       }
     }
@@ -829,9 +827,15 @@ function buildStreetLife(){
   }
   for(const q of pedestrianZones){
     plane(city,q.x,q.z,q.w,q.d,.045,rgb(166,145,119),1);
-    for(let x=q.x-q.w/2+1;x<q.x+q.w/2;x+=2) for(let z=q.z-q.d/2+1;z<q.z+q.d/2;z+=2)
-      box(city,x,.075,z,1.88,.035,1.88,rgb(145+(Math.floor(x+z)%3)*5,132,110),1);
-    for(const side of [-1,1]) for(let x=q.x-q.w/2+1;x<=q.x+q.w/2-1;x+=2.4){
+    const nx=Math.floor(q.w/2),nz=Math.floor(q.d/2);
+    for(let i=0;i<nx;i++) for(let j=0;j<nz;j++){
+      const x=q.x+(i-(nx-1)/2)*2,z=q.z+(j-(nz-1)/2)*2;
+      const shade=(Math.min(i,nx-1-i)+Math.min(j,nz-1-j))%3;
+      box(city,x,.075,z,1.88,.035,1.88,rgb(145+shade*5,132,110),1);
+    }
+    const posts=Math.floor((q.w-2)/2.4)+1;
+    for(const side of [-1,1]) for(let i=0;i<posts;i++){
+      const x=q.x+(i-(posts-1)/2)*2.4;
       box(city,x,.48,q.z+side*(q.d/2-.5),.38,.92,.38,steel,2);
       oval(city,x,.96,q.z+side*(q.d/2-.5),.25,.09,.25,gold,5);
     }
@@ -5799,6 +5803,25 @@ function walkRoutine(a,dt){
 function crowd(dt){
   const movingCars=cars.filter(c=>c.hp&&Math.abs(c.speed)>3);
   const wrecks=cars.filter(c=>c.hp===0);
+  // Sosyal yakınlık aramalarında tüm şehirdeki yayaları tekrar tarama.
+  let socialCells=null;
+  function socialNeighbor(a){
+    if(!socialCells){
+      socialCells=new Map();
+      for(const b of people){
+        if(b.role!=="civilian"||b.sportAI) continue;
+        const key=Math.floor(b.x/4)+","+Math.floor(b.z/4);
+        if(!socialCells.has(key)) socialCells.set(key,[]);
+        socialCells.get(key).push(b);
+      }
+    }
+    const ix=Math.floor(a.x/4),iz=Math.floor(a.z/4);
+    for(let x=ix-1;x<=ix+1;x++) for(let z=iz-1;z<=iz+1;z++){
+      const bucket=socialCells.get(x+","+z);
+      if(bucket) for(const b of bucket) if(b!==a&&dist(a,b)<2.2) return b;
+    }
+    return null;
+  }
   // Reuse a local traffic index for pedestrian checks on this simulation step.
   const trafficCells=new Map(),cell=16;
   const cellKey=(x,z)=>Math.floor(x/cell)+","+Math.floor(z/cell);
@@ -5873,12 +5896,14 @@ function crowd(dt){
       const nearWreck=wrecks.find(c=>dist(a,c)<7)||null;
       const wx=weatherAt(simTime);
       if((wx.rain>.48||wx.snow)&&!a.stationary){
-        a.activity="run";const shelter={x:a.home.x+Math.sign(a.home.x-player.x)*3.2,z:a.home.z+Math.sign(a.home.z-player.z)*3.2};
-        steer(a,shelter,4.6,dt);a.shelterUntil=simTime+2.4;continue;
+        const shelter=a.shelterPoint||(a.shelterPoint={x:a.home.x,z:a.home.z});
+        a.activity=dist(a,shelter)>.3?"run":"waiting";
+        if(a.activity==="run") steer(a,shelter,4.6,dt);
+        a.shelterUntil=simTime+2.4;continue;
       }
       if(a.shelterUntil&&simTime<a.shelterUntil){a.activity="";continue;}
       if(a.socialAt&&simTime>=a.socialAt&&d<70&&!a.socialUntil){
-        const mate=people.find(b=>b!==a&&b.role==="civilian"&&!b.sportAI&&dist(a,b)<2.2);
+        const mate=socialNeighbor(a);
         if(mate){a.socialUntil=simTime+3.8;a.socialMate=mate;mate.socialUntil=simTime+3.8;mate.socialMate=a;}
       }
       if(a.socialUntil&&simTime<a.socialUntil&&a.socialMate){a.activity="chat";a.a=Math.atan2(a.socialMate.x-a.x,a.socialMate.z-a.z);continue;}
