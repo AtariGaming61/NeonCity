@@ -10,9 +10,13 @@ from threading import Lock
 from urllib.parse import urlsplit
 import webbrowser
 
-APP_VERSION = "0.1.2"
+from settings import APP_VERSION, WEB_DIR
+from shaders import load_page_shaders
+from world_generator import generate_city_grid
 
-PAGE = (Path(__file__).resolve().parent / "web" / "index.html").read_text(encoding="utf-8")
+PAGE = load_page_shaders((WEB_DIR / "index.html").read_text(encoding="utf-8"))
+CITY_GRID_JSON = json.dumps(generate_city_grid(), separators=(",", ":"))
+
 def integer(value, low, high, default):
     if type(value) is not int:
         return default
@@ -323,7 +327,7 @@ def create_server(page, directory, token=None):
             saved = json.dumps(progress.state, ensure_ascii=True).replace("<", r"\u003c")
             slots = json.dumps({number: store.state for number, store in slot_progress.items()}, ensure_ascii=True).replace("<", r"\u003c")
             version = json.dumps(APP_VERSION)
-            boot = f"<script>window.NEON_BOOT_SAVE={saved};window.NEON_SLOT_SAVES={slots};window.NEON_APP_VERSION={version};</script>\n"
+            boot = f"<script>window.NEON_BOOT_SAVE={saved};window.NEON_SLOT_SAVES={slots};window.NEON_APP_VERSION={version};window.NEON_CITY_GRID={CITY_GRID_JSON};</script>\n"
             html = page.replace("<body>", "<body>\n" + boot, 1)
             self.respond(200, html.encode("utf-8"), "text/html; charset=utf-8")
 

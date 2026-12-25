@@ -15,6 +15,9 @@ Windows Python başlatıcısı kuruluysa `py -3 main.py` komutunu da kullanabili
 ## Dosyalar
 
 - `main.py` yerel sunucuyu ve kayıt işlemlerini yönetir.
+- `settings.py` ortak sürüm ve dosya yollarını tanımlar.
+- `shaders.py` ile `web/shaders/` WebGL shader kaynaklarını yükler.
+- `world_generator.py` şehir sokak ızgarasını üretir. Geometri ve çizim `web/game.js` içinde çalışır.
 - `web/index.html` arayüzü ve WebGL shader tanımlarını içerir.
 - `web/styles.css` arayüz stillerini içerir.
 - `web/game.js` oyun mantığını ve çizim kodunu içerir.

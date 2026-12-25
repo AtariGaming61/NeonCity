@@ -244,8 +244,7 @@ function nearbyWalls(x,z,r){
   const key=wallKey(Math.floor(x/wallCellSize),Math.floor(z/wallCellSize));
   return wallCells.get(key)||emptyWallCell;
 }
-const xs=[-414,-387,-360,-333,-306,-279,-252,-225,-198,-171,-144,-115,-81,-54,-27,0,27,54,81,108,135,162,189,216,243],zs=[-324,-297,-270,-243,-216,-189,-162,-135,-108,-81,-54,-27,-13,13,27,54,81,108,135,162,189,216,243,270,297,324];
-const widthsX=[14,12,13,15,11,13,14,10,13,10,13,11,12,13,8,16,14,8,12,13,12,14,13,12,14].map(v=>v+5),widthsZ=[13,12,14,13,11,13,11,12,13,10,15,9,9,9,10,15,10,13,12,11,13,11,14,12,13,14].map(v=>v+5);
+const {xs,zs,widthsX,widthsZ}=window.NEON_CITY_GRID;
 const bridges=[...xs],signals=[],interiors=[];
 const home={x:3,z:-27},depot={x:0,z:-81};
 const park={x:15,z:39}, airport={x:283,z:27}, hangar={x:293,z:55.5};
