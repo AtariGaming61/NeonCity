@@ -7920,6 +7920,15 @@ var hintTag=makeTag("left:50%;bottom:96px;transform:translateX(-50%);background:
 hintTag.className=phoneChip.className="tag";phoneChip.onclick=()=>{if(playing)phonePanel();};
 function phoneKey(){return cityFlags.phoneKey||"Key"+"I";}
 function keyName(){return phoneKey().replace(/^Key|^Digit/,"");}
+function neonFixedKeys(){
+  return new Set(["Escape","Tab","Enter","KeyJ","KeyE","KeyN","KeyM","KeyK","KeyU","KeyR","KeyV",
+    "KeyX","KeyZ","KeyY","KeyO","KeyL","KeyC","KeyH","KeyP","KeyT","KeyF","KeyQ","KeyB","KeyG",
+    "F5","F6","F8","F9"]);
+}
+function canBindPhoneKey(code){
+  return /^Key[A-Z]$/.test(code)&&!neonFixedKeys().has(code)&&
+    !Object.values(neonKeyBindings).includes(code);
+}
 function drawTag(){
   phoneChip.hidden=!playing;phoneChip.textContent="📱 Telefon: "+keyName();
   const onFoot=!player.car&&!player.plane&&!activeSportMatch;
@@ -8150,8 +8159,7 @@ window.addEventListener("keydown",e=>{
   if(lf.binding){
     e.preventDefault();
     if(e.code!=="Escape"){
-      const src=[...document.scripts].map(x=>x.textContent).join("");
-      if(e.code!==key&&src.includes('"'+e.code+'"')){$("bindInfo").textContent=keyName.call?"Bu tuş dolu, başka bir tuşa bas":"";return;}
+      if(!canBindPhoneKey(e.code)){$("bindInfo").textContent="Bu tuş kullanılamıyor. Başka bir harf seç.";return;}
       cityFlags.phoneKey=e.code;saveProgress(true);
     }
     lf.binding=false;phonePanel();return;
@@ -10082,7 +10090,8 @@ renderSettingsPanel=function(){
   section.querySelectorAll("[data-neon-bind]").forEach(button=>button.addEventListener("click",()=>{
     const action=button.dataset.neonBind,status=section.querySelector("#neonBindStatus");
     status.textContent="Yeni tuşa bas (Esc: iptal)";
-    const reserved=new Set(["Escape","Tab","Enter","KeyJ","KeyE","KeyN","KeyM","KeyK","KeyU","KeyR","KeyV","KeyX","KeyZ","KeyY","KeyO","KeyL","KeyC","KeyH","KeyP","KeyT","KeyF","KeyQ","KeyB","KeyG","KeyI","F5","F6","F8","F9"]);
+    const reserved=neonFixedKeys();
+    reserved.add(phoneKey());
     const capture=e=>{
       e.preventDefault();e.stopImmediatePropagation();
       if(e.code==="Escape"){document.removeEventListener("keydown",capture,true);status.textContent="Değişiklik iptal edildi";return;}

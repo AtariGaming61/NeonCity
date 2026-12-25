@@ -16,5 +16,5 @@ jobs:
       - run: python -m py_compile main.py
       - run: python -m unittest discover -s tests
       - run: node --check web/game.js
-      - run: node --test tests/update.test.cjs
+      - run: node --test tests/update.test.cjs tests/key_bindings.test.cjs
 
