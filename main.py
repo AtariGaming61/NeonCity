@@ -10,7 +10,7 @@ from threading import Lock
 from urllib.parse import urlsplit
 import webbrowser
 
-APP_VERSION = "0.1.1"
+APP_VERSION = "0.1.2"
 
 PAGE = (Path(__file__).resolve().parent / "web" / "index.html").read_text(encoding="utf-8")
 def integer(value, low, high, default):

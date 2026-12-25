@@ -61,7 +61,7 @@ gl.linkProgram(program);
 if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
 gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
 const attrs=["pos","normal","color","material"].map(k=>gl.getAttribLocation(program,k));
-const uni=Object.fromEntries(["eye","right","up","forward","lens","sunDirection","sunColor","skyAmbient","groundAmbient","sunStrength","nightAmount","detailLevel","shadeCenter","shadeSide","shadeUp","shadeForward","shadeTexture","shadePixel","shadeEnabled","waterTime","weatherFog","rainAmount"].map(k=>[k,gl.getUniformLocation(program,k)]));
+const uni=Object.fromEntries(["eye","right","up","forward","lens","sunDirection","sunColor","skyAmbient","groundAmbient","sunStrength","nightAmount","detailLevel","shadeCenter","shadeSide","shadeUp","shadeForward","shadeTexture","shadePixel","shadeEnabled","waterTime","weatherFog","rainAmount","gridOutage"].map(k=>[k,gl.getUniformLocation(program,k)]));
 const fixed=gl.createBuffer(),dynamicBuffer=gl.createBuffer(),city=[],walls=[];
 const rgb=(r,g,b)=>[r/255,g/255,b/255];
 const asphalt=rgb(69,75,81),concrete=rgb(165,160,148),steel=rgb(50,59,64),glass=rgb(66,104,125);
@@ -1373,6 +1373,54 @@ function buildBosphorus(){
 
 }
 
+// A rectangular cable section in the vertical plane of a suspension bridge.
+function bridgeCable(x,y1,z1,y2,z2,r,color){
+  const dy=y2-y1,dz=z2-z1,length=Math.hypot(dy,dz);
+  if(!length) return;
+  const oy=dz/length*r,oz=-dy/length*r;
+  const ring=(y,z)=>[[x-r,y-oy,z-oz],[x+r,y-oy,z-oz],
+    [x+r,y+oy,z+oz],[x-r,y+oy,z+oz]];
+  const a=ring(y1,z1),b=ring(y2,z2);
+  for(let i=0;i<4;i++){
+    const j=(i+1)%4,u=b[i].map((v,k)=>v-a[i][k]),v=a[j].map((n,k)=>n-a[i][k]);
+    const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+    const d=Math.hypot(...n)||1;
+    quad(city,a[i],b[i],b[j],a[j],n.map(value=>value/d),color,2);
+  }
+}
+function buildSuspensionBridge(x,width){
+  const tower=rgb(139,155,162),cable=rgb(177,187,186),edge=width/2-.32;
+  for(const z of [-15.8,15.8]){
+    for(const side of [-1,1]){
+      const px=x+side*edge;
+      box(city,px,-1.0,z,.83,1.1,1.25,concrete,2);
+      box(city,px,.10,z,.62,13.8,.86,tower,2);
+      box(city,px,13.88,z,.84,.23,1.02,steel,2);
+      box(city,px,14.11,z,.25,.22,.30,gold,5);
+    }
+    box(city,x,8.6,z,width-.05,.46,.72,tower,2);
+    box(city,x,12.9,z,width-.05,.65,.78,tower,2);
+  }
+  const cableY=z=>{
+    const a=Math.abs(z);
+    if(a<=15.8) return 4.7+9.2*(a/15.8)**2;
+    return 13.9-(a-15.8)/3.7*12.8;
+  };
+  const points=[-19.5,-15.8];
+  for(let i=1;i<16;i++) points.push(-15.8+i*31.6/16);
+  points.push(15.8,19.5);
+  for(const side of [-1,1]){
+    const px=x+side*edge;
+    for(let i=0;i<points.length-1;i++){
+      const a=points[i],b=points[i+1];
+      bridgeCable(px,cableY(a),a,cableY(b),b,.11,cable);
+    }
+    for(const z of points.slice(2,-2)){
+      box(city,px,.25,z,.075,cableY(z)-.25,.075,cable,2);
+    }
+  }
+}
+
 function drawFerry(dst,t){
   const ferrySpan=cityBounds.east-cityBounds.west+30,x=cityBounds.west-15+(t*4.4)%ferrySpan;
   if(Math.hypot(x-player.x,player.z)>120) return;
@@ -2338,8 +2386,10 @@ function buildCity(){
     box(city,x,-.25,0,w,.28,39.5,asphalt,1);
     for(const sign of [-1,1]){
       const px=x+sign*(w/2-.18);
-      wall(px,0,.34,39.5,1.05,concrete);
-      for(let z=-19;z<=19;z+=4) box(city,px,0,z,.43,1.16,.38,steel);
+      wall(px,0,.34,39.5,.22,concrete);
+      box(city,px,.98,0,.10,.10,39.3,steel,2);
+      box(city,px,.59,0,.06,.07,39.3,steel,2);
+      for(let z=-19;z<=19;z+=2.4) box(city,px,.20,z,.10,.83,.10,steel,2);
       // Kıyı girişlerinde korkuluk başları ve sıcak renkli aydınlatmalar.
       for(const end of [-1,1]){
         const lampZ=end*17.1;
@@ -2347,16 +2397,16 @@ function buildCity(){
         box(city,px,3.22,lampZ,.56,.23,.56,gold,5);
       }
     }
-    // Her dördüncü köprüde yüksek kemerli geçiş kapısı.
-    if(bridgeIndex%4===0){
-      for(const side of [-1,1]){
-        const px=x+side*(w/2+.35);
-        box(city,px,.10,0,.42,5.15,.48,roofColor(),2);
-        box(city,px,5.18,0,.64,.28,.68,gold,5);
-      }
-      box(city,x,5.24,0,w+1.1,.34,.52,steel,2);
-      box(city,x,5.44,0,w*.72,.08,.58,gold,5);
+    for(let z=-18;z<=18;z+=4.5){
+      plane(city,x-.12,z,.075,2.0,.043,gold,5);
+      plane(city,x+.12,z,.075,2.0,.043,gold,5);
+      if(w>=14) for(const lane of [-3,3]) plane(city,x+lane,z,.075,1.5,.043,paint);
     }
+    for(const z of [-16,16]){
+      box(city,x,-2.0,z,w-.65,1.72,1.1,concrete,2);
+      box(city,x,-.48,z,w-.3,.22,1.5,steel,2);
+    }
+    if(bridgeIndex%4===0) buildSuspensionBridge(x,w);
   }
   for(let i=0;i<xs.length;i++) for(let j=0;j<zs.length;j++){
     junction(xs[i],zs[j],widthsX[i],widthsZ[j]);
@@ -3280,7 +3330,8 @@ function tickStreetEvents(){
     point.kind==="mall"?
     [{title:"AVM etkinlik desteği",desc:"AVM önündeki görevliye ulaş ve ziyaretçi etkinliğine yardımcı ol.",reward:120}]:
     [{title:"Yolda kalan vatandaş",desc:"Yardım isteyen sürücüye ulaş ve güvenli yardım noktasına eşlik et.",reward:100},
-     {title:"Kayıp eşya",desc:"Bulunan çantayı yakındaki görevliye teslim et.",reward:75}];
+     {title:"Kayıp eşya",desc:"Bulunan çantayı yakındaki görevliye teslim et.",reward:75},
+     {title:"Mahalle elektrik kesintisi",desc:"Şebeke görevlisine ulaş ve bölgenin elektriğini geri getir.",reward:125,blackout:true}];
   const task=templates[Math.floor(rand()*templates.length)];
   const person=npc(point.x+1.15,point.z+.85,"civilian",rand()*6);person.stationary=true;person.job="Yardım isteyen vatandaş";
   person.outfitColor=rgb(190,145,83);people.push(person);
@@ -4999,10 +5050,19 @@ function steer(a,b,speed,dt){
   }
   a.walk+=Math.hypot(a.x-x,a.z-z)*5;
 }
+function cityTrafficDemand(){
+  if(cityTrafficDemand.at===simTime) return cityTrafficDemand.value;
+  const hour=(6+(simTime%600)/25)%24;
+  const morning=Math.exp(-(((hour-8)/1.3)**2)),evening=Math.exp(-(((hour-18)/1.3)**2));
+  cityTrafficDemand.at=simTime;
+  return cityTrafficDemand.value={morning,evening,rush:Math.max(morning,evening)};
+}
 function signalState(light,axis){
   const phase=(simTime+light.offset)%16;
-  if(axis==="z") return phase<6.2?"green":phase<7.4?"amber":"red";
-  return phase>=8.2&&phase<14.2?"green":phase>=14.2?"amber":"red";
+  const {morning,evening}=cityTrafficDemand();
+  const zGreen=6.2+.8*morning-.7*evening,xStart=zGreen+2;
+  if(axis==="z") return phase<zGreen?"green":phase<zGreen+1.2?"amber":"red";
+  return phase>=xStart&&phase<14.2?"green":phase>=14.2?"amber":"red";
 }
 function greenFor(light,axis){return signalState(light,axis)==="green";}
 function lightCrossing(x,z,car){
@@ -5361,6 +5421,7 @@ function moveCar(c,dt){
   if(player.car===c&&streetHeight(c)<2.05) recordSignal(x,z,c);
 }
 function traffic(dt){
+  const {rush}=cityTrafficDemand();
   for(const c of cars){
     c.bump=Math.max(0,c.bump-dt);
     if(Math.abs(c.pushX)+Math.abs(c.pushZ)>.08){
@@ -5399,7 +5460,7 @@ function traffic(dt){
     }
     const weather=weatherAt(simTime);
     const weatherLimit=weather.rain>.1?.78:weather.fog>.2?.88:1;
-    const profile=drivingProfile(c),safeGap=c.kind==="truck"?7.4:c.kind==="bus"?6.2:4.8;
+    const profile=drivingProfile(c),safeGap=(c.kind==="truck"?7.4:c.kind==="bus"?6.2:4.8)+rush*.7;
     const following=nearestGap<safeGap?0:nearestGap<14?profile.npcCruise*clamp((nearestGap-safeGap)/7,.20,1):profile.npcCruise;
     let speed=(!c.patrol||!stars)&&waitingAtRed(c)?0:
       c.patrol&&stars?Math.min(profile.top,13+stars)*weatherLimit:following*weatherLimit;
@@ -5661,6 +5722,25 @@ function addVenueResidents(){
       placePoint(spot.x-4.1,spot.z+.6,"",.30)
     ];
     if(route.every(p=>clear(p.x,p.z,.32)&&!roadAt(p)))makeRoutine(a,route,i%route.length);
+    if(a.routine&&i%3===0){
+      const destinations=[market,grocer,workshop,mall].map(v=>({x:v.x,z:v.front-1.5,label:v.label}));
+      const reachable=destinations.filter(p=>{
+        const distance=dist(a,p);
+        if(distance>20||distance<2) return false;
+        const steps=Math.ceil(distance);
+        for(let n=1;n<=steps;n++){
+          const f=n/steps;
+          if(!clear(a.x+(p.x-a.x)*f,a.z+(p.z-a.z)*f,.32)) return false;
+        }
+        return true;
+      });
+      if(reachable.length){
+        const work=reachable.find(p=>p.label===workshop.label)||reachable[0];
+        const shop=reachable.find(p=>p!==work)||work;
+        a.daySchedule={home:{x:spot.x,z:spot.z},work,shop,offset:(i%3)*.3+si%3*.2};
+        a.job=work.label;
+      }
+    }
     people.push(a);
   }
   for(let i=0;i<6;i++){
@@ -5677,6 +5757,17 @@ function addVenueResidents(){
   }
 }
 
+function walkDaySchedule(a,dt){
+  const s=a.daySchedule,hour=(6+(simTime%600)/25+s.offset)%24;
+  const target=hour>=8&&hour<17?s.work:hour>=17&&hour<20?s.shop:s.home;
+  if(dist(a,target)>.28){
+    a.activity="";
+    steer(a,target,1.65,dt);
+  }else{
+    a.activity=target===s.work?"chat":"waiting";
+    a.walk=0;
+  }
+}
 function walkRoutine(a,dt){
   const r=a.routine;
   if(!r||!Array.isArray(r.points)||!r.points.length){a.routine=null;a.activity="";return;}
@@ -5800,6 +5891,7 @@ function crowd(dt){
         steer(a,{x:a.x+dx/len*12,z:a.z+dz/len*12},5.1,dt);
       }
       else if((a.hit||stars>=3)&&d<12){a.activity="";steer(a,{x:2*a.x-player.x,z:2*a.z-player.z},4.2,dt);}
+      else if(a.daySchedule) walkDaySchedule(a,dt);
       else if(a.routine) walkRoutine(a,dt);
       else if(fleeTraffic(a,localTraffic||[],dt)) continue;
       else if(a.parkWalk) walkPark(a,dt);
@@ -6873,17 +6965,29 @@ function mini(q){
 }
 
 function weatherAt(seconds){
-  const period=210,elapsed=Math.max(0,seconds),segment=Math.floor(elapsed/period)%5;
+  const elapsed=Math.max(0,seconds),key=Math.floor(elapsed*4);
+  if(weatherAt.cacheKey===key&&weatherAt.cached) return weatherAt.cached;
   const patterns=[
-    {name:"Güneşli",icon:"☀️",rain:0,fog:0,snow:false},
-    {name:"Yağmurlu",icon:"🌧️",rain:.86,fog:.16,snow:false},
-    {name:"Sisli",icon:"🌫️",rain:0,fog:.92,snow:false},
-    {name:"Fırtınalı",icon:"⛈️",rain:1,fog:.42,snow:false},
-    {name:"Karlı",icon:"❄️",rain:0,fog:.28,snow:true}
+    {name:"Güneşli",icon:"☀️",rain:0,fog:0,snow:0},
+    {name:"Yağmurlu",icon:"🌧️",rain:.86,fog:.16,snow:0},
+    {name:"Sisli",icon:"🌫️",rain:0,fog:.92,snow:0},
+    {name:"Fırtınalı",icon:"⛈️",rain:1,fog:.42,snow:0},
+    {name:"Karlı",icon:"❄️",rain:0,fog:.28,snow:1}
   ];
   const seasons=["İlkbahar","Yaz","Sonbahar","Kış"];
-  const season=seasons[Math.floor(elapsed/(period*5))%seasons.length];
-  return {...patterns[segment],season,remaining:Math.ceil(period-(elapsed%period))};
+  const schedule=[[0,1,2,0,1,3],[0,0,1,0,3,0],[2,1,2,3,1,0],[4,2,4,1,3,4]];
+  const period=200,slot=Math.floor(elapsed/period),seasonIndex=Math.floor(slot/6)%4;
+  const current=patterns[schedule[seasonIndex][slot%6]];
+  const previousSlot=Math.max(0,slot-1);
+  const previous=patterns[schedule[Math.floor(previousSlot/6)%4][previousSlot%6]];
+  const progress=Math.min(1,(elapsed%period)/18),blend=progress*progress*(3-2*progress);
+  const mix=(a,b)=>a+(b-a)*blend;
+  const label=blend<.5?previous:current;
+  const result={name:label.name,icon:label.icon,rain:mix(previous.rain,current.rain),
+    fog:mix(previous.fog,current.fog),snow:mix(previous.snow,current.snow)>.45,
+    season:seasons[seasonIndex],remaining:Math.ceil(period-(elapsed%period))};
+  weatherAt.cacheKey=key;weatherAt.cached=result;
+  return result;
 }
 function lightCycle(seconds){
   const elapsed=Math.max(0,seconds);
@@ -6897,6 +7001,8 @@ function lightCycle(seconds){
 let nextSkyUpdate=-Infinity;
 function updateDaylight(t){
   const cycle=lightCycle(simTime),weather=weatherAt(simTime);
+  if(streetEvent&&streetEvent.blackout) gl.uniform3f(uni.gridOutage,streetEvent.x,streetEvent.z,1);
+  else gl.uniform3f(uni.gridOutage,0,0,0);
   gl.uniform1f(uni.nightAmount,cycle.darkness);
   gl.uniform1f(uni.weatherFog,weather.fog);
   gl.uniform1f(uni.rainAmount,weather.rain);
@@ -8008,16 +8114,28 @@ function fishingPanel(){
   };
 }
 
+function phoneCityMessages(){
+  const messages=[];
+  if(streetEvent) messages.push({title:streetEvent.title,text:streetEvent.desc||"Şehir yardım etkinliği sürüyor."});
+  if(neonFestival) messages.push({title:neonFestival.title,text:neonFestival.label+" noktasında festival sürüyor."});
+  if(!messages.length) messages.push({title:"Şehir ağı",text:"Şu anda yeni etkinlik mesajı yok."});
+  panel("Şehir mesajları",messages.map(m=>"<p><b>"+neonEsc(m.title)+"</b><br>"+neonEsc(m.text)+"</p>").join("")+
+    "<button id='messagesBack'>Telefona dön</button>",true);
+  $("messagesBack").onclick=phonePanel;
+}
 function phonePanel(){
   const owned=Object.keys(collection).filter(k=>collection[k]>0);
   panel("Telefon","<p>Aç/kapat: <b>"+keyName()+"</b> veya Tab. <button id='bindKey'>Tuşu değiştir</button> <span id='bindInfo'></span></p><p>Bakiye: <b>"+player.cash+" $</b><br>Banka geliri: "+(cityFlags.bankBusiness?"60 $ / 2 dk":"yok")+"</p>"+
     "<p><button id='callB'>Bahadır'ı çağır</button> <button id='callO'>Ömer'i çağır</button> <button id='callY'>Yaman'ı çağır</button></p>"+
-    "<p><button id='phoneGPS'>GPS · Şehir haritası</button> <button id='phoneInternet'>NeonNet · Şehir ağı</button> <button id='phoneCompanions'>Yoldaşlar</button> <button id='phoneDealer'>Araç galerisi</button></p><p>"+
+    "<p><button id='phoneGPS'>GPS · Şehir haritası</button> <button id='phoneInternet'>NeonNet · Şehir ağı</button> <button id='phoneCompanions'>Yoldaşlar</button> <button id='phoneDealer'>Araç galerisi</button></p>"+
+    "<p><button id='phoneCalendar'>Takvim</button> <button id='phoneMessages'>Şehir mesajları</button></p><p>"+
     owned.map(k=>"<button id='valet_"+k+"'>Vale: "+k+" · 50 $</button>").join(" ")+"</p>"+stocks.map((t,i)=>"<p>"+t[0]+": "+t[1]+" $ · elinde "+(cityFlags["share"+i]||0)+" <button id='buy"+i+"'>Al</button> <button id='sell"+i+"'>Sat</button></p>").join("")+lifeHtml(),true);
   lifeWire();
   $("bindKey").onclick=()=>{lf.binding=true;$("bindInfo").textContent="Boş bir tuşa bas (iptal: Esc)";};
   $("phoneGPS").onclick=()=>{closePanel();openAtlas();};
   $("phoneInternet").onclick=neonNetPanel;$("phoneCompanions").onclick=companionsPanel;$("phoneDealer").onclick=garagePanel;
+  $("phoneCalendar").onclick=()=>{closePanel();neonLifeOpen("Takvim");};
+  $("phoneMessages").onclick=phoneCityMessages;
   stocks.forEach((t,i)=>{$("buy"+i).onclick=()=>trade(i,1);$("sell"+i).onclick=()=>trade(i,-1);});
   for(const [id,who,name] of [["callB",bahadir,"Bahadır"],["callO",omer,"Ömer"],["callY",yaman,"Yaman"]]) $(id).onclick=()=>{
     if(player.plane){say("Uçaktayken çağıramazsın");return;}
@@ -8621,7 +8739,7 @@ requestAnimationFrame(frame);
 // Existing core systems (vehicle gallery, jobs, fuel, homes, cats, business,
 // companion and weather) are reused. New state is stored under cityFlags.neonLife.
 const neonLifeDefaults=()=>({v:1,dogOwned:false,dogName:"Boncuk",food:0,petFood:0,tickets:0,
-  decor:{plant:false,bookshelf:false,wallArt:false,desk:false,secondRug:false},
+  decor:{plant:false,bookshelf:false,wallArt:false,desk:false,secondRug:false},layout:{},
   yamanBond:0,dogBond:0,jobsDone:0,festivalCount:0,marketSpent:0});
 let neonLife=neonLifeDefaults(),neonDog=null,neonLifeWasPlaying=false,neonLifeTab="Özet";
 let neonFestival=null,neonNextFestival=simTime+55+rand()*35,neonBondTimer=0,neonJobsSeen=jobsCompleted||0;
@@ -8643,6 +8761,10 @@ function neonLifeLoad(){
   neonLife.jobsDone=clamp(Number(neonLife.jobsDone)||0,0,9999);
   neonLife.festivalCount=clamp(Number(neonLife.festivalCount)||0,0,9999);
   neonLife.marketSpent=clamp(Number(neonLife.marketSpent)||0,0,999999);
+  if(!neonLife.layout||typeof neonLife.layout!=="object") neonLife.layout={};
+  for(const key of ["plant","bookshelf","wallArt","desk","secondRug"]){
+    if(!Number.isInteger(neonLife.layout[key])||neonLife.layout[key]<0||neonLife.layout[key]>4) neonLife.layout[key]=0;
+  }
   neonLifeEnsureDog();
 }
 function neonLifePersist(){
@@ -8673,6 +8795,14 @@ function neonLifeHeader(){
   return `<div id="lifeHeader"><h2>🏙️ Neon City · Şehir Yaşamı</h2><button id="lifeClose" type="button">Kapat ✕</button></div><div id="lifeTabs">${neonLifeTabBar()}</div>`;
 }
 function neonLifeCard(title,body){return `<section class="lifeCard"><h3>${title}</h3>${body}</section>`;}
+function neonDecorControls(){
+  const names={plant:"Salon bitkisi",bookshelf:"Kitaplık",wallArt:"Duvar tablosu",desk:"Çalışma masası",secondRug:"Desenli halı"};
+  const positions=["Varsayılan","Sola","Sağa","Öne","Arkaya"];
+  return Object.entries(names).filter(([key])=>neonLife.decor[key]).map(([key,name])=>
+    `<p><label>${name} <select data-decor-position="${key}">${positions.map((label,i)=>
+      key==="wallArt"&&i>2?"":`<option value="${i}" ${(neonLife.layout?.[key]||0)===i?"selected":""}>${label}</option>`).join("")}</select></label></p>`
+  ).join("");
+}
 function neonLifeSnapshot(){
   const city=rememberCity();
   return {stage,cash:Math.round(player.cash),hp:Math.ceil(player.hp),weapon,finalCheckpoint,
@@ -8716,8 +8846,8 @@ function neonLifeRender(){
       ["desk","Çalışma masası",210,"🪑"],["secondRug","Desenli halı",110,"🧶"]
     ];
     html=`<div class="lifeGrid">
-      ${neonLifeCard("Evini düzenle",`<p>Yeni eşyalar sahip olduğun başlangıç evinde veya mülklerinde görünür.</p><button data-life-action="home">Ev / mülk ekranı</button><p>${decorRows.map(([k,n,p,ic])=>`${ic} ${n}: ${neonLife.decor[k]?"Satın alındı":p+" $"}`).join("<br>")}</p>${decorRows.map(([k,n,p])=>`<button data-life-decor="${k}" ${neonLife.decor[k]?"disabled":""}>${n} · ${p} $</button>`).join("")}`)}
-      ${neonLifeCard("Sokak pazarı",`<p>Yiyecek, evcil hayvan maması ve şehir festivali bileti al.</p><p>Atıştırmalık: ${neonLife.food} · Mama: ${neonLife.petFood} · Bilet: ${neonLife.tickets}</p><button data-life-buy="food">Atıştırmalık · 25 $</button><button data-life-buy="petFood">Köpek maması · 18 $</button><button data-life-buy="ticket">Festival bileti · 60 $</button><button data-life-action="eat" ${neonLife.food<=0?"disabled":""}>Atıştırmalık ye (+25 sağlık)</button>`)}
+      ${neonLifeCard("Evini düzenle",`<p>Yeni eşyalar sahip olduğun başlangıç evinde veya mülklerinde görünür.</p><button data-life-action="home">Ev / mülk ekranı</button><p>${decorRows.map(([k,n,p,ic])=>`${ic} ${n}: ${neonLife.decor[k]?"Satın alındı":p+" $"}`).join("<br>")}</p>${decorRows.map(([k,n,p])=>`<button data-life-decor="${k}" ${neonLife.decor[k]?"disabled":""}>${n} · ${p} $</button>`).join("")}${neonDecorControls()}`)}
+      ${neonLifeCard("Sokak pazarı",`<p>Yiyecek, evcil hayvan maması ve şehir festivali bileti al.</p><p>Atıştırmalık: ${neonLife.food} · Mama: ${neonLife.petFood} · Bilet: ${neonLife.tickets}</p><button data-life-buy="food">Atıştırmalık · ${cityMarketPrice("food")} $</button><button data-life-buy="petFood">Köpek maması · ${cityMarketPrice("petFood")} $</button><button data-life-buy="ticket">Festival bileti · 60 $</button><button data-life-action="eat" ${neonLife.food<=0?"disabled":""}>Atıştırmalık ye (+25 sağlık)</button>`)}
       ${neonLifeCard("İşletmeler",`<p>Kafe ve banka işletmesi ile var olan pasif gelir sistemini kullan.</p><button data-life-action="phone">Telefon / işletmeler</button><button data-life-action="bank">Banka paneli</button>`)}
     </div>`;
   }else if(neonLifeTab==="Sosyal"){
@@ -8796,8 +8926,15 @@ function neonLifeAction(action){
   else if(action==="achievements"){neonLifeSafeClose();medalPanel();}
   else if(action==="missions"){neonLifeSafeClose();openMissionPanel();}
 }
+function cityMarketPrice(kind){
+  const base={food:25,petFood:18,ticket:60}[kind];
+  if(!base||kind==="ticket") return base||0;
+  const day=Math.floor(simTime/600),winter=weatherAt(simTime).season==="Kış";
+  const factor=1+.08*Math.sin(day*1.73+(kind==="food"?0:1.2))+(winter?.06:0);
+  return Math.round(base*factor);
+}
 function neonLifeBuy(kind){
-  const items={food:{price:25,label:"Atıştırmalık"},petFood:{price:18,label:"Köpek maması"},ticket:{price:60,label:"Festival bileti"}};
+  const items={food:{price:cityMarketPrice("food"),label:"Atıştırmalık"},petFood:{price:cityMarketPrice("petFood"),label:"Köpek maması"},ticket:{price:60,label:"Festival bileti"}};
   const item=items[kind];if(!item)return;
   if(player.cash<item.price){say("Bakiye yetersiz");return;}
   player.cash-=item.price;neonLife[kind]=clamp((Number(neonLife[kind])||0)+1,0,99);
@@ -8915,25 +9052,32 @@ function neonLifeDrawDecor(dst){
   const property=homeProperties.find(p=>dist(player,p)<24&&ownedHomes.includes(p.id));
   if(!nearStarter&&!property)return;
   const spot=nearStarter?{x:starterHome.x,z:starterHome.front+7.4}:property;
-  if(neonLife.decor.secondRug) plane(dst,spot.x-.2,spot.z+.2,2.45,1.85,.035,rgb(143,81,107),8);
-  if(neonLife.decor.plant){
+  function placed(key,draw){
+    if(!neonLife.decor[key]) return;
+    const offsets=[[0,0],[-.55,0],[.55,0],[0,-.55],[0,.55]];
+    const [dx,dz]=offsets[neonLife.layout?.[key]||0]||offsets[0],start=dst.length;
+    draw();
+    for(let i=start;i<dst.length;i+=10){dst[i]+=dx;dst[i+2]+=dz;}
+  }
+  placed("secondRug",()=>plane(dst,spot.x-.2,spot.z+.2,2.45,1.85,.185,rgb(143,81,107),8));
+  placed("plant",()=>{
     box(dst,spot.x-2.45,.30,spot.z+1.5,.62,.58,.62,rgb(160,102,62),8);
     box(dst,spot.x-2.45,.95,spot.z+1.5,.16,.95,.16,rgb(79,116,67));
     oval(dst,spot.x-2.45,.95,spot.z+1.5,.60,.64,.55,rgb(68,133,79),0);
-  }
-  if(neonLife.decor.bookshelf){
+  });
+  placed("bookshelf",()=>{
     box(dst,spot.x+2.45,1.10,spot.z-1.35,.42,2.1,1.35,rgb(112,76,48),8);
     for(let i=0;i<5;i++)box(dst,spot.x+2.45,0.36+i*.36,spot.z-1.35,.31,.22,1.05,[rgb(177,77,65),rgb(61,113,155),rgb(203,163,79),rgb(75,132,91),rgb(145,100,162)][i],1);
-  }
-  if(neonLife.decor.wallArt){
+  });
+  placed("wallArt",()=>{
     box(dst,spot.x-1.6,1.75,spot.z-2.05,.95,.78,.07,rgb(177,133,76),8);
     box(dst,spot.x-1.6,1.75,spot.z-2.0,.78,.61,.035,rgb(68,137,153),3);
-  }
-  if(neonLife.decor.desk){
+  });
+  placed("desk",()=>{
     box(dst,spot.x+2.2,.76,spot.z+2.05,1.55,.14,.85,rgb(125,88,58),8);
     for(const dx of [-.62,.62])box(dst,spot.x+2.2+dx,.38,spot.z+2.05,.10,.75,.10,steel);
     box(dst,spot.x+2.2,.94,spot.z+2.05,.65,.07,.45,rgb(48,62,75),3);
-  }
+  });
 }
 function neonLifeDogMesh(dst,dog,t){
   const bob=Math.sin(t*5+dog.phase)*.035,x=dog.x,z=dog.z,a=dog.a;
@@ -8961,6 +9105,16 @@ function neonLifeInstall(){
     const decor=event.target.closest("[data-life-decor]");if(decor){neonLifeBuyDecor(decor.dataset.lifeDecor);return;}
     const save=event.target.closest("[data-life-slot-save]");if(save){neonLifeSaveSlot(Number(save.dataset.lifeSlotSave));return;}
     const load=event.target.closest("[data-life-slot-load]");if(load){neonLifeLoadSlot(Number(load.dataset.lifeSlotLoad));return;}
+  });
+  root.addEventListener("change",event=>{
+    const control=event.target.closest("[data-decor-position]");
+    if(!control) return;
+    const key=control.dataset.decorPosition,value=Number(control.value);
+    if(!["plant","bookshelf","wallArt","desk","secondRug"].includes(key)||
+       !Number.isInteger(value)||value<0||value>(key==="wallArt"?2:4)) return;
+    neonLife.layout[key]=value;
+    neonLifePersist();
+    say("Eşya yerleşimi kaydedildi");
   });
   document.addEventListener("keydown",event=>{
     if(event.code==="Escape"&&!root.hidden){event.preventDefault();event.stopImmediatePropagation();neonLifeSafeClose();}

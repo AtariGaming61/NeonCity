@@ -68,6 +68,7 @@ void main(){
 precision highp float;
 uniform vec3 eye;
 uniform vec3 sunDirection,sunColor,skyAmbient,groundAmbient;
+uniform vec3 gridOutage;
 uniform float sunStrength,nightAmount,waterTime,detailLevel,weatherFog,rainAmount;
 varying vec3 p,n,c;
 varying float m,depth;
@@ -143,6 +144,7 @@ float daylightShade(vec3 world,vec3 surfaceNormal){
 
 void main(){
  // Soft world-space overlay materials: radial contact shadows and forward headlight pools.
+ float gridPower=1.0-gridOutage.z*(1.0-smoothstep(32.0,52.0,distance(p.xz,gridOutage.xy)));
  if(m>9.70){
    vec2 uv=clamp(c.rg,vec2(0.0),vec2(1.0));
    float alpha=0.0;
@@ -192,7 +194,7 @@ void main(){
      float litWindow=step(.48,grain(cell+vec2(37.1,11.8)));
      vec3 dayGlass=vec3(.035,.075,.115);
      vec3 warmGlass=vec3(1.0,.59,.28)*(.82+.18*sin(waterTime*1.1+cell.x+cell.y));
-     vec3 windowColor=mix(dayGlass,warmGlass,nightAmount*litWindow);
+     vec3 windowColor=mix(dayGlass,warmGlass,nightAmount*litWindow*gridPower);
      base=mix(base,windowColor,pane*.84);
    }
  }
@@ -216,7 +218,7 @@ void main(){
    float pulse=.96+.04*sin(waterTime*2.1+p.x*.17+p.z*.13);
    vec3 emission=albedo*(1.52*pulse);
    float hazeGlow=pow(max(albedo.r,max(albedo.g,albedo.b)),2.0)*.16;
-   vec3 glow=emission+vec3(1.0,.66,.34)*hazeGlow;
+   vec3 glow=mix(albedo*.16,emission+vec3(1.0,.66,.34)*hazeGlow,gridPower);
    float haze=1.0-exp(-max(0.0,depth-35.0)*(.0028+weatherFog*.015));
    vec3 air=mix(mix(vec3(.68,.77,.84),vec3(.10,.15,.27),nightAmount),vec3(.54,.63,.70),weatherFog*.78);
    gl_FragColor=vec4(toSRGB(mix(glow,air,haze)),1.0);
@@ -265,7 +267,7 @@ void main(){
  if(m>.5&&m<1.5&&nightAmount>.18&&N.y>.72){
    vec2 streetCell=mod(p.xz+13.5,27.0)-13.5;
    float streetPool=exp(-dot(streetCell,streetCell)*.060);
-   lit+=vec3(1.0,.53,.27)*streetPool*nightAmount*.205;
+   lit+=vec3(1.0,.53,.27)*streetPool*nightAmount*.205*gridPower;
  }
  // Yağmur asfaltı ıslatır; düşük pürüzlülük yansımayı güçlendirir.
  if(rainAmount>.05&&m>.5&&m<1.5&&N.y>.72){
@@ -303,7 +305,7 @@ void main(){
    vec2 windowLocal=fract(facade*vec2(.52,.72));
    float pane=step(.12,windowLocal.x)*step(windowLocal.x,.86)*step(.10,windowLocal.y)*step(windowLocal.y,.88);
    float windowOn=step(.61,grain(windowCell+vec2(19.7,43.1)));
-   lit+=vec3(1.0,.62,.31)*pane*windowOn*nightAmount*.27;
+   lit+=vec3(1.0,.62,.31)*pane*windowOn*nightAmount*.27*gridPower;
  }
 
  // İç mekân malzemelerinin mevcut sıcak ışık görünümü korunur.
